@@ -51,7 +51,7 @@ struct PieceTable{
     Node* insertPiece(Piece& p, int pos);                    /// insert a piece into the treap
     void getTree(Node* node);                               /// Return the word stored in the subtree of node
     void insertAddBuffer(std::string& add);
-    int findRowColPosition(Node* node, int row, int col, int addedRows);
+    int findRowColPosition(Node* node, int row, int col);
     void bubbleUpdate(Node* node, int pos);
     void insertCharacter(char c, int row, int col);
 

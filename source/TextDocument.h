@@ -1,11 +1,16 @@
 #pragma once
 #include <string>
-#include <vector>
+#include "PieceTable.h"
 
 class TextDocument
 {
 private:
-    std::vector<std::string> m_lines = { "" };
+    std::string m_initial = "";
+    mutable PieceTable m_pieceTable{ m_initial };
+
+    void destroyTree(Node* node);
+    void eraseAt(int pos, int length);
+    void appendRange(const Node* node, int first, int last, std::string& result) const;
 
 public:
     void insertChar(int row, int col, char character);
@@ -14,7 +19,7 @@ public:
     void mergeLines(int row);
     void clear();
 
-    const std::string& getLine(int row) const;
+    std::string getLine(int row) const;
     int getLines() const;
     int getLineLength(int row) const;
 };

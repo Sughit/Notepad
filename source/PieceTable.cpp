@@ -166,7 +166,7 @@ void PieceTable::insertAddBuffer(std::string& add){
         addBufferNewlines[i] = addBufferNewlines[i-1] + (addBuffer[i-1] == '\n');
 }
 
-int PieceTable::findRowColPosition(Node* node, int row, int col, int addedRows){
+int PieceTable::findRowColPosition(Node* node, int row, int col){
 
     if (row < 0 || col < 0)
         return -1;
@@ -270,7 +270,7 @@ void PieceTable::bubbleUpdate(Node* node, int pos){
 }
 
 void PieceTable::insertCharacter(char c, int row, int col){
-    int pos = findRowColPosition(root, row, col, 0);
+    int pos = findRowColPosition(root, row, col);
 
     if (pos == -1){
         std::cout << "Invalid insert position!\n";
