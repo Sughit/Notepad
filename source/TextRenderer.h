@@ -31,6 +31,9 @@ public:
     void begin(bool frame = true);
     void end();
     void draw(int x, int y, const std::string& utf8);
+    void drawColored(int x, int y, const std::string& utf8, COLORREF color);
+    int pushClip(int left, int top, int right, int bottom);
+    void popClip(int saved);
     void drawCursor(int x, int y);
     void fillRect(int x, int y, int width, int height, COLORREF color);
     void frameRect(int x, int y, int width, int height, COLORREF color);

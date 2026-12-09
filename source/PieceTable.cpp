@@ -13,12 +13,11 @@ Piece::Piece(){
     newlines = 0;
 }
 
-Piece::Piece(int _buffer, int _start, int _length, int _newlines, int l){
+Piece::Piece(int _buffer, int _start, int _length, int _newlines){
     buffer = _buffer;
     start = _start;
     length = _length;
     newlines = _newlines;
-    lastIsNewline = l;
 }
 
 Node::Node(Piece p){
@@ -26,13 +25,12 @@ Node::Node(Piece p){
     priority = rand();
     subtreeSize = p.length;
     subtreeNewlinesSize = p.newlines;
-    lastIsNewline = p.lastIsNewline;
 }
 
 PieceTable::PieceTable(std::string& initial){
     originBuffer = initial;
     if (!initial.empty())
-        root = new Node(Piece(0, 0, (int)initial.size(), countNewlines(initial), (originBuffer[initial.size()-1] == '\n')));
+        root = new Node(Piece(0, 0, (int)initial.size(), countNewlines(initial)));
 
     originBufferNewlines[0] = 0;
     addBufferNewlines[0] = 0;
@@ -53,10 +51,6 @@ void PieceTable::pull(Node* node){
 
     node->subtreeSize = size(node->L) + size(node->R) + node->piece.length;
     node->subtreeNewlinesSize = sizeNewlines(node->L) + sizeNewlines(node->R) + node->piece.newlines;
-    if (!node->R)
-        node->lastIsNewline = node->piece.lastIsNewline;
-    else
-        node->lastIsNewline = node->R->lastIsNewline;
 }
 
 Node* PieceTable::merge(Node* a, Node* b){
@@ -288,14 +282,12 @@ void PieceTable::insertCharacter(char c, int row, int col){
         lastInsertNode->piece.length++;
         lastInsertNode->piece.newlines += (c == '\n');
 
-        lastInsertNode->piece.lastIsNewline = (c == '\n');
-
         bubbleUpdate(root,pos);
 
         return;
     }
 
-    Piece newPiece(1, addBuffer.size()-1, 1, (c == '\n'), (c == '\n'));
+    Piece newPiece(1, addBuffer.size()-1, 1, (c == '\n'));
 
 
     lastInsertNode = insertPiece(newPiece, pos);

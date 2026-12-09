@@ -7,10 +7,8 @@ struct Piece {
     int length;
     int newlines = 0;
 
-    bool lastIsNewline = 0;
-
     Piece();
-    Piece(int _buffer, int _start, int _length, int _newlines, int l);
+    Piece(int _buffer, int _start, int _length, int _newlines);
 };
 
 struct Node{
@@ -23,8 +21,6 @@ struct Node{
 
     int subtreeSize;        /// number of characters in a nodes subtree
     int subtreeNewlinesSize;
-
-    bool lastIsNewline;
 
     Node(Piece p);
 };

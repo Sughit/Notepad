@@ -168,3 +168,24 @@ void TextRenderer::drawCursor(int x, int y)
 {
     drawLine(x, y, x, y + height(), AppStyle::TextColor);
 }
+
+void TextRenderer::drawColored(int x, int y, const std::string& utf8, COLORREF color)
+{
+    if (!m_dc) return;
+    const COLORREF old = SetTextColor(m_dc, color);
+    draw(x, y, utf8);
+    SetTextColor(m_dc, old);
+}
+
+int TextRenderer::pushClip(int left, int top, int right, int bottom)
+{
+    if (!m_dc) return 0;
+    const int saved = SaveDC(m_dc);
+    if (saved) IntersectClipRect(m_dc, left, top, right, bottom);
+    return saved;
+}
+
+void TextRenderer::popClip(int saved)
+{
+    if (m_dc && saved) RestoreDC(m_dc, saved);
+}

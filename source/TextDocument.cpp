@@ -28,6 +28,7 @@ void TextDocument::eraseAt(int pos, int length)
     destroyTree(middle);
 
     m_pieceTable.root = m_pieceTable.merge(left, right);
+    ++m_revision;
 }
 
 void TextDocument::appendRange(const Node* node, int first, int last, std::string& result) const
@@ -66,12 +67,19 @@ void TextDocument::appendRange(const Node* node, int first, int last, std::strin
 void TextDocument::insertChar(int row, int col, char character)
 {
     m_pieceTable.insertCharacter(character, row, col);
+    ++m_revision;
 }
 
 void TextDocument::deleteRange(int row, int first, int last)
 {
-    int start = m_pieceTable.findRowColPosition(m_pieceTable.root, row, first);
-    int end = m_pieceTable.findRowColPosition(m_pieceTable.root, row, last);
+    deleteRange({row, first}, {row, last});
+}
+
+void TextDocument::deleteRange(TextPosition first, TextPosition last)
+{
+    if (last < first) std::swap(first, last);
+    int start = m_pieceTable.findRowColPosition(m_pieceTable.root, first.row, first.col);
+    int end = m_pieceTable.findRowColPosition(m_pieceTable.root, last.row, last.col);
 
     if (start == -1 || end == -1 || start >= end) return; 
 
@@ -80,7 +88,7 @@ void TextDocument::deleteRange(int row, int first, int last)
 
 void TextDocument::insertLine(int row, int col)
 {
-    m_pieceTable.insertCharacter('\n', row, col);
+    insertChar(row, col, '\n');
 }
 
 void TextDocument::mergeLines(int row)
@@ -94,6 +102,7 @@ void TextDocument::mergeLines(int row)
 
 void TextDocument::clear()
 {
+    ++m_revision;
     destroyTree(m_pieceTable.root);
 
     m_pieceTable.root = nullptr;

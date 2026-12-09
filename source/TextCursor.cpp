@@ -1,17 +1,20 @@
 #include "TextCursor.h"
 
-int TextCursor::getRow() const
+int TextCursor::getRow() const { return m_position.row; }
+int TextCursor::getCol() const { return m_position.col; }
+
+void TextCursor::setPosition(int r, int c, bool extend)
 {
-	return m_row;
+    m_position = {r, c};
+    if (!extend) m_anchor = m_position;
 }
 
-int TextCursor::getCol() const
+TextPosition TextCursor::selectionStart() const
 {
-	return m_col;
+    return m_position < m_anchor ? m_position : m_anchor;
 }
 
-void TextCursor::setPosition(int r, int c)
+TextPosition TextCursor::selectionEnd() const
 {
-	this->m_row = r;
-	this->m_col = c;
+    return m_position < m_anchor ? m_anchor : m_position;
 }
