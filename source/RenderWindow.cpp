@@ -12,11 +12,21 @@
 namespace
 {
     const wchar_t* const WindowProperty = L"Notepad.RenderWindow.Input";
-    int bound(int value, int lo, int hi) { return std::max(lo, std::min(value, hi)); }
+
+    int bound(int value, int lo, int hi) 
+    { 
+        return std::max(lo, std::min(value, hi)); 
+    }
+
     bool contains(const RECT& r, Point p)
-    { return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; }
+    { 
+        return p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom; 
+    }
+
     int scale(int value, int numerator, int denominator)
-    { return denominator > 0 ? static_cast<int>(static_cast<long long>(value) * numerator / denominator) : 0; }
+    { 
+        return denominator > 0 ? static_cast<int>(static_cast<long long>(value) * numerator / denominator) : 0; 
+    }
 }
 
 RenderWindow::RenderWindow(int width, int height)

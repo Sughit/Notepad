@@ -10,16 +10,16 @@ class TextRenderer
 private:
     static std::wstring toWide(const std::string& utf8);
 
-    HWND m_window = nullptr;
-    HDC m_windowDc = nullptr;
-    HDC m_dc = nullptr;
-    HBITMAP m_buffer = nullptr;
-    HGDIOBJ m_previousBitmap = nullptr;
-    HGDIOBJ m_previousFont = nullptr;
-    HFONT m_font = nullptr;
-    int m_frameWidth = 0;
-    int m_frameHeight = 0;
-    bool m_isFrame = false;
+    HWND m_window = nullptr;                // identificatorul ferestrei
+    HDC m_windowDc = nullptr;               // contextul grafic al ferestrei
+    HDC m_dc = nullptr;                     // contextul grafic in care se deseneaza in prezent
+    HBITMAP m_buffer = nullptr;             // imaginea temporara folosita la randare
+    HGDIOBJ m_previousBitmap = nullptr;     // bitmap-ul folosit anterior din contextul grafic
+    HGDIOBJ m_previousFont = nullptr;       // fontul anterior
+    HFONT m_font = nullptr;                 // fontul creat de render
+    int m_frameWidth = 0;                   // latimea buffer-ului grafic
+    int m_frameHeight = 0;                  // inaltimea buffer-ului grafic
+    bool m_isFrame = false;                 // indica daca se utilizeaza randarea intr-un buffer
 
 public:
     explicit TextRenderer(HWND window);

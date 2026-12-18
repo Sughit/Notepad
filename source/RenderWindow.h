@@ -17,11 +17,11 @@ class TextEditor;
 
 struct EditorInputEvent
 {
-    UINT message;
-    WPARAM wParam;
-    LPARAM lParam;
-    bool shift;
-    bool control;
+    UINT message;       // tipul evenimentului Windows
+    WPARAM wParam;      // informatie suplimentara, poate fi de exemplu codul tastei
+    LPARAM lParam;      // informatie suplimentare, poate fi de exemplu coordonatele mouse-ului
+    bool shift;         // daca shift este apasat in acel moment
+    bool control;       // daca ctrl este apasat in acel moment
 };
 
 class RenderWindow
@@ -31,20 +31,24 @@ private:
     enum class ScrollAxis { None, Vertical, Horizontal };
     struct Scrollbar { RECT track = {}, thumb = {}; };
 
-    HWND m_window = nullptr;
-    WNDPROC m_originalProc = nullptr;
-    std::mutex m_inputMutex;
-    std::vector<EditorInputEvent> m_input;
-    std::atomic<bool> m_paintRequested{true};
-    std::unique_ptr<TextRenderer> m_text;
-    MenuBar m_menu;
+    // Fereastra si input
+    HWND m_window = nullptr;                        // handle-ul ferestrei
+    WNDPROC m_originalProc = nullptr;               // procedure originala de tratare a mesajelor Windows
+    std::mutex m_inputMutex;                        // protejeaza evenimentele primite impotriva accesului simultan
+    std::vector<EditorInputEvent> m_input;          // coada evenimentelor primite
+    std::atomic<bool> m_paintRequested{true};       // indicator pentru redesenare solicitat de Windows
+    std::unique_ptr<TextRenderer> m_text;           // pointer catre TextRenderer
+    MenuBar m_menu;                                 
 
+    // Optimizare
     bool m_needsRedraw = true;
     int m_previousWidth = -1, m_previousHeight = -1, m_previousLanguage = -1;
     TextPosition m_previousCursor{-1, -1}, m_previousAnchor{-1, -1};
     std::uint64_t m_previousRevision = static_cast<std::uint64_t>(-1);
     std::uint64_t m_measuredRevision = static_cast<std::uint64_t>(-1);
     int m_contentWidth = 0;
+
+    // Zona vizibila si scroll
     int m_firstRow = 0, m_scrollX = 0;
     int m_maxRow = 0, m_maxX = 0, m_visibleRows = 1;
     RECT m_view = {};

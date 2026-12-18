@@ -16,7 +16,7 @@ int main()
     InputManager input;
     RenderWindow window(AppStyle::InitialWidth, AppStyle::InitialHeight);
 
-    while (!(GetAsyncKeyState(VK_ESCAPE) & 1))
+    while (!(GetAsyncKeyState(VK_ESCAPE)))
     {
         input.update(editor, window, language);
         window.update(editor, language);
