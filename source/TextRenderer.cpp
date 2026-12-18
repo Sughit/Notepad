@@ -1,18 +1,18 @@
+#include "Utf8.h"
 #include "TextRenderer.h"
 #include "AppStyle.h"
 
 TextRenderer::TextRenderer(HWND window) : m_window(window)
 {
-    m_font = CreateFontW(
-        -AppStyle::FontSize, 0, 0, 0, FW_NORMAL,
-        FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN, L"Consolas");
+    m_font = CreateFontW(-AppStyle::FontSize, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, FIXED_PITCH | FF_MODERN,
+                         L"Consolas");
 }
 
 TextRenderer::~TextRenderer()
 {
     end();
+    if (m_editorFont) DeleteObject(m_editorFont);
     if (m_font)
     {
         DeleteObject(m_font);
@@ -21,10 +21,16 @@ TextRenderer::~TextRenderer()
 
 void TextRenderer::begin(bool frame)
 {
-    if (m_dc) { return; }
+    if (m_dc)
+    {
+        return;
+    }
 
     m_windowDc = GetDC(m_window);
-    if (!m_windowDc) { return; }
+    if (!m_windowDc)
+    {
+        return;
+    }
 
     m_isFrame = frame;
     if (frame)
@@ -70,12 +76,14 @@ void TextRenderer::begin(bool frame)
     }
 
     SetBkMode(m_dc, TRANSPARENT);
-    SetTextColor(m_dc, AppStyle::TextColor);
 }
 
 void TextRenderer::end()
 {
-    if (!m_dc) { return; }
+    if (!m_dc)
+    {
+        return;
+    }
 
     if (m_previousFont)
     {
@@ -99,28 +107,22 @@ void TextRenderer::end()
     m_isFrame = false;
 }
 
-std::wstring TextRenderer::toWide(const std::string& utf8)
+void TextRenderer::draw(int x, int y, const std::string &utf8)
 {
-    if (utf8.empty()) { return {}; }
-
-    const int count = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
-    if (count <= 0) { return {}; }
-
-    std::wstring result(count, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), &result[0], count);
-    return result;
-}
-
-void TextRenderer::draw(int x, int y, const std::string& utf8)
-{
-    if (!m_dc) { return; }
-    const auto value = toWide(utf8);
+    if (!m_dc)
+    {
+        return;
+    }
+    const auto value = Utf8::toWide(utf8);
     TextOutW(m_dc, x, y, value.c_str(), static_cast<int>(value.size()));
 }
 
 void TextRenderer::fillRect(int x, int y, int width, int height, COLORREF color)
 {
-    if (!m_dc || width <= 0 || height <= 0) { return; }
+    if (!m_dc || width <= 0 || height <= 0)
+    {
+        return;
+    }
     RECT rect = {x, y, x + width, y + height};
     HBRUSH brush = CreateSolidBrush(color);
     FillRect(m_dc, &rect, brush);
@@ -129,7 +131,10 @@ void TextRenderer::fillRect(int x, int y, int width, int height, COLORREF color)
 
 void TextRenderer::frameRect(int x, int y, int width, int height, COLORREF color)
 {
-    if (!m_dc || width <= 0 || height <= 0) { return; }
+    if (!m_dc || width <= 0 || height <= 0)
+    {
+        return;
+    }
     RECT rect = {x, y, x + width, y + height};
     HBRUSH brush = CreateSolidBrush(color);
     FrameRect(m_dc, &rect, brush);
@@ -138,7 +143,10 @@ void TextRenderer::frameRect(int x, int y, int width, int height, COLORREF color
 
 void TextRenderer::drawLine(int x1, int y1, int x2, int y2, COLORREF color)
 {
-    if (!m_dc) { return; }
+    if (!m_dc)
+    {
+        return;
+    }
     HPEN pen = CreatePen(PS_SOLID, 1, color);
     HGDIOBJ oldPen = SelectObject(m_dc, pen);
     MoveToEx(m_dc, x1, y1, nullptr);
@@ -147,10 +155,13 @@ void TextRenderer::drawLine(int x1, int y1, int x2, int y2, COLORREF color)
     DeleteObject(pen);
 }
 
-int TextRenderer::width(const std::string& utf8)
+int TextRenderer::width(const std::string &utf8)
 {
-    if (!m_dc) { return 0; } 
-    const auto value = toWide(utf8);
+    if (!m_dc)
+    {
+        return 0;
+    }
+    const auto value = Utf8::toWide(utf8);
     SIZE extent = {};
     GetTextExtentPoint32W(m_dc, value.c_str(), static_cast<int>(value.size()), &extent);
     return extent.cx;
@@ -158,18 +169,16 @@ int TextRenderer::width(const std::string& utf8)
 
 int TextRenderer::height()
 {
-    if (!m_dc) { return AppStyle::FontSize; }
+    if (!m_dc)
+    {
+        return AppStyle::FontSize;
+    }
     TEXTMETRICW metrics = {};
     GetTextMetricsW(m_dc, &metrics);
     return metrics.tmHeight;
 }
 
-void TextRenderer::drawCursor(int x, int y)
-{
-    drawLine(x, y, x, y + height(), AppStyle::TextColor);
-}
-
-void TextRenderer::drawColored(int x, int y, const std::string& utf8, COLORREF color)
+void TextRenderer::drawColored(int x, int y, const std::string &utf8, COLORREF color)
 {
     if (!m_dc) return;
     const COLORREF old = SetTextColor(m_dc, color);
@@ -188,4 +197,18 @@ int TextRenderer::pushClip(int left, int top, int right, int bottom)
 void TextRenderer::popClip(int saved)
 {
     if (m_dc && saved) RestoreDC(m_dc, saved);
+}
+void TextRenderer::setEditorFont(const std::string &name, int size)
+{
+    const auto face = Utf8::toWide(name);
+    HFONT font =
+        CreateFontW(-size, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                    CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, face.c_str());
+    if (!font) return;
+    if (m_editorFont) DeleteObject(m_editorFont);
+    m_editorFont = font;
+}
+void TextRenderer::useEditorFont(bool editor)
+{
+    if (m_dc) SelectObject(m_dc, editor && m_editorFont ? m_editorFont : m_font);
 }

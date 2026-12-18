@@ -1,87 +1,124 @@
 #include "MenuBar.h"
 #include "AppStyle.h"
-#include "LanguageManager.h"
 #include "TextRenderer.h"
-#include <vector>
-
-void MenuBar::refresh(const LanguageManager& language, TextRenderer& text)
+using namespace AppStyle;
+void MenuBar::refresh(const LanguageManager &lang, TextRenderer &text, const ViewOptions &options, int width,
+                      int height)
 {
-    int x = AppStyle::MenuLeftPadding;
-    for (int index = 0; index < ButtonCount; index++)
+    int x = MenuLeftPadding;
+    for (int i = 0; i < 3; ++i)
     {
-        m_labels[index] = language.label(index);
-        const int width = text.width(m_labels[index]) + 2 * AppStyle::MenuButtonPadding;
-        m_buttonBounds[index] = {x, 0, width, AppStyle::MenuHeight};
-        x += width + AppStyle::MenuButtonGap;
+        int w = text.width(lang.label(static_cast<Label>(i))) + 2 * MenuButtonPadding;
+        m_buttons[i] = {x, 0, w, MenuHeight};
+        x += w + MenuButtonGap;
     }
-
-    std::vector<std::string> names;
-    for (int index = 0; index < language.count(); index++)
+    if (m_active < 0) return;
+    m_main = SubMenu{};
+    auto add = [&](Label id, const char *key = "", bool enabled = true, bool checked = false) {
+        m_main.add(lang.label(id), {id}, key, checked, enabled);
+    };
+    switch (m_active)
     {
-        names.push_back(language.languageName(index));
+    case 0:
+        add(Label::NewFile, "Ctrl+N", false);
+        add(Label::Load, "Ctrl+O", false);
+        add(Label::Save, "Ctrl+S", false);
+        add(Label::Exit, "Alt+F4");
+        break;
+    case 1:
+        add(Label::Undo, "Ctrl+Z");
+        add(Label::Redo, "Ctrl+Y");
+        add(Label::Cut, "Ctrl+X");
+        add(Label::Copy, "Ctrl+C");
+        add(Label::Paste, "Ctrl+V");
+        add(Label::DeleteText, "Del");
+        add(Label::Find, "Ctrl+F", false);
+        add(Label::FindNext, "F3", false);
+        add(Label::FindPrevious, "Shift+F3", false);
+        add(Label::Replace, "Ctrl+H", false);
+        add(Label::GoTo, "Ctrl+G", false);
+        add(Label::SelectAll, "Ctrl+A");
+        add(Label::DateTime, "F5");
+        break;
+    case 2:
+        add(Label::Language, ">");
+        add(Label::Zoom, ">");
+        add(Label::Status, "", true, options.status);
+        add(Label::Wrap, "", true, options.wrap);
+        add(Label::Christmas, "", true, options.christmas);
+        add(Label::Theme, ">");
+        add(Label::Font, ">");
+        break;
     }
-
-    m_languageMenu.setItems(names);
-    m_languageMenu.setSelected(language.activeIndex());
-
-    if (m_languageMenu.isOpen())
+    m_main.place(m_buttons[m_active].x, MenuHeight, width, height, text);
+    if (m_childIndex < 0) return;
+    m_child = SubMenu{};
+    switch (m_main.action(m_childIndex).id)
     {
-        const auto& view = m_buttonBounds[ViewButton];
-        m_languageMenu.open(view.x, AppStyle::MenuHeight, text);
+    case Label::Language:
+        for (int i = 0; i < lang.count(); ++i)
+            m_child.add(lang.languageName(i), {Label::Language, i}, "", i == lang.activeIndex());
+        break;
+    case Label::Zoom:
+        m_child.add(lang.label(Label::ZoomIn), {Label::ZoomIn}, "Ctrl++");
+        m_child.add(lang.label(Label::ZoomOut), {Label::ZoomOut}, "Ctrl+-");
+        m_child.add(lang.label(Label::ResetZoom), {Label::ResetZoom}, "Ctrl+0");
+        break;
+    case Label::Font:
+        for (int i = 0; i < FontCount; ++i)
+            m_child.add(fonts[i], {Label::Font, i}, "", i == options.fontByTheme[options.theme]);
+        break;
+    case Label::Theme: {
+        int i = 0;
+        for (const auto &theme : themes)
+            m_child.add(theme.name, {Label::Theme, i++});
+        break;
     }
+    default:
+        break;
+    }
+    auto b = m_main.bounds();
+    m_child.place(b.x + b.width, b.y + m_childIndex * SubMenuRowHeight, width, height, text, b.x);
 }
-
-MenuBar::ClickResult MenuBar::click(Point point, LanguageManager& language, TextRenderer& text)
+bool MenuBar::click(Point point, MenuAction &result)
 {
-    if (m_languageMenu.contains(point))
+    for (int i = 0; i < 3; ++i)
+        if (m_buttons[i].contains(point))
+        {
+            m_active = m_active == i ? -1 : i;
+            m_childIndex = -1;
+            return true;
+        }
+    if (m_active < 0) return point.y < MenuHeight;
+    int child = m_childIndex < 0 ? -1 : m_child.itemAt(point);
+    int item = m_main.itemAt(point);
+    if (child >= 0)
+        result = m_child.action(child);
+    else if (item >= 0)
     {
-        const int selected = m_languageMenu.itemAt(point);
-        if (selected >= 0)
+        result = m_main.action(item);
+        if (result.id == Label::Count) return true;
+        if (result.id == Label::Language || result.id == Label::Theme || result.id == Label::Font ||
+            result.id == Label::Zoom)
         {
-            language.select(selected);
+            m_childIndex = m_childIndex == item ? -1 : item;
+            result = {};
+            return true;
         }
-
-        m_languageMenu.close();
-        return ClickResult::Consumed;
     }
-
-    if (point.y >= 0 && point.y < AppStyle::MenuHeight)
-    {
-        const bool viewClicked = m_buttonBounds[ViewButton].contains(point);
-        if (viewClicked && !m_languageMenu.isOpen())
-        {
-            const auto& view = m_buttonBounds[ViewButton];
-            m_languageMenu.open(view.x, AppStyle::MenuHeight, text);
-        }
-        else
-        {
-            m_languageMenu.close();
-        }
-        return ClickResult::Consumed;
-    }
-
-    m_languageMenu.close();
-    return ClickResult::Outside;
+    close();
+    return true;
 }
-
-void MenuBar::drawBackground(int windowWidth, TextRenderer& text) const
+void MenuBar::draw(int width, const LanguageManager &lang, TextRenderer &text, const Theme &theme) const
 {
-    text.fillRect(0, 0, windowWidth, AppStyle::MenuHeight, AppStyle::MenuBackground);
-    if (m_languageMenu.isOpen())
+    text.fillRect(0, 0, width, MenuHeight, theme.menu);
+    for (int i = 0; i < 3; ++i)
     {
-        const auto& view = m_buttonBounds[ViewButton];
-        text.fillRect(view.x, view.y, view.width, view.height, AppStyle::EditorBackground);
+        const auto &b = m_buttons[i];
+        if (i == m_active) text.fillRect(b.x, 0, b.width, b.height, theme.active);
+        text.drawColored(b.x + MenuButtonPadding, (MenuHeight - text.height()) / 2,
+                         lang.label(static_cast<Label>(i)), theme.foreground);
     }
-    text.drawLine(0, AppStyle::MenuHeight, windowWidth, AppStyle::MenuHeight, AppStyle::BorderColor);
-    m_languageMenu.drawBackground(text);
-}
-
-void MenuBar::drawText(TextRenderer& text) const
-{
-    for (int index = 0; index < ButtonCount; index++)
-    {
-        const Rect& bounds = m_buttonBounds[index];
-        text.draw(bounds.x + AppStyle::MenuButtonPadding, (bounds.height - text.height()) / 2, m_labels[index]);
-    }
-    m_languageMenu.drawText(text);
+    if (m_active >= 0) m_main.draw(text, theme, m_childIndex);
+    if (m_childIndex >= 0) m_child.draw(text, theme);
 }

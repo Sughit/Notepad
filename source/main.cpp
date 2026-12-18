@@ -3,11 +3,8 @@
 #include "LanguageManager.h"
 #include "RenderWindow.h"
 #include "TextEditor.h"
-#include "PieceTable.h"
 #include <graphics.h>
 #include <windows.h>
-
-#include <iostream>
 
 int main()
 {
@@ -16,7 +13,7 @@ int main()
     InputManager input;
     RenderWindow window(AppStyle::InitialWidth, AppStyle::InitialHeight);
 
-    while (!(GetAsyncKeyState(VK_ESCAPE)))
+    while (window.running())
     {
         input.update(editor, window, language);
         window.update(editor, language);

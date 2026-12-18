@@ -3,45 +3,70 @@
 
 namespace
 {
-    bool isContinuation(unsigned char c)    // verifica daca octectul este continuarea altui octet pentru a forma un caracter
+    bool continuation(unsigned char c)
     {
-        return (c & 0xC0) == 0x80;  // 0xC0 extrage primii doi biti, iar 0x80 este echivalent cu 10000000
+        return (c & 0xC0) == 0x80;
     }
-}
+} 
 
-std::vector<int> Utf8::boundaries(const std::string& text)  // construieste un vector cu toate pozitiile valide dintre caractere
+int Utf8::previous(const std::string &text, int offset)
 {
-    std::vector<int> offsets = {0};
-    for (int i = 1; i < static_cast<int>(text.size()); i++)
+    return clampBoundary(text, offset - 1);
+}
+int Utf8::next(const std::string &text, int offset)
+{
+    int n = static_cast<int>(text.size());
+    if (offset >= n) return n;
+    do
     {
-        if (!isContinuation(static_cast<unsigned char>(text[i])))
-        {
-            offsets.push_back(i);
-        }
+        ++offset;
+    } while (offset < n && continuation(text[offset]));
+    return offset;
+}
+int Utf8::clampBoundary(const std::string &text, int offset)
+{
+    int n = static_cast<int>(text.size());
+    offset = std::max(0, std::min(n, offset));
+    while (offset > 0 && offset < n && continuation(text[offset]))
+        --offset;
+    return offset;
+}
+int Utf8::count(const std::string &text)
+{
+    return static_cast<int>(
+        std::count_if(text.begin(), text.end(), [](unsigned char c) { return !continuation(c); }));
+}
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+std::wstring Utf8::toWide(const std::string &utf8)
+{
+    if (utf8.empty())
+    {
+        return {};
     }
-    offsets.push_back(static_cast<int>(text.size()));
-    return offsets;
-}
 
-int Utf8::previous(const std::string& text, int offset) // folosita pentru a gasi limita mai mare sau egala cu pozitia curenta
-                                                        // apoi returneaza limita anterioara
-{
-    const auto positions = boundaries(text);
-    const auto it = std::lower_bound(positions.begin(), positions.end(), offset);
-    return it == positions.begin() ? 0 : *(it - 1);
-}
+    const int count = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+    if (count <= 0)
+    {
+        return {};
+    }
 
-int Utf8::next(const std::string& text, int offset)     // folosita pentru a gasi limita strict mai mare decat pozitia curenta
-{
-    const auto positions = boundaries(text);
-    const auto it = std::upper_bound(positions.begin(), positions.end(), offset);
-    return it == positions.end() ? static_cast<int>(text.size()) : *it;
+    std::wstring result(count, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), &result[0], count);
+    return result;
 }
-
-int Utf8::clampBoundary(const std::string& text, int offset)    // aduce o pozitie la cea mai apropiata limita valida aflata la stanga
-                                                                // sau exact acea pozitie
+std::string Utf8::fromWide(const std::wstring &text)
 {
-    const auto positions = boundaries(text);
-    const auto it = std::upper_bound(positions.begin(), positions.end(), offset);
-    return it == positions.begin() ? 0 : *(it - 1);
+    int length = static_cast<int>(text.size());
+    int size =
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), length, nullptr, 0, nullptr, nullptr);
+    if (size <= 0) return {};
+    std::string result(size, '\0');
+    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), length, &result[0], size, nullptr,
+                        nullptr);
+    return result;
 }
+#endif

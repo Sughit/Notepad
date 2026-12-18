@@ -18,9 +18,3 @@ struct Rect
         return point.x >= x && point.x < x + width && point.y >= y && point.y < y + height;
     }
 };
-
-struct DocumentPosition
-{
-    int row = 0;
-    int col = 0; 
-};

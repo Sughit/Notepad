@@ -1,34 +1,29 @@
 #pragma once
 #include "TextDocument.h"
-#include "TextCursor.h"
-
+#include <vector>
 class TextEditor
 {
-private:
+    struct Change
+    {
+        TextPosition start, oldEnd, newEnd;
+        std::string removed, added;
+        TextCursor before, after;
+    };
     TextDocument m_doc;
     TextCursor m_cursor;
-    int m_preferredCol = -1;
+    std::vector<Change> m_undo, m_redo;
+    bool replace(TextPosition first, TextPosition last, const std::string &text);
 
-public:
-    const TextDocument& getDocument() const;
-    const TextCursor& getCursor() const;
-    TextCursor& getCursor();
-
-    void insertChar(char character);
-    void insertText(const std::string& text);
-    bool deleteSelection();
+  public:
+    const TextDocument &getDocument() const { return m_doc; }
+    const TextCursor &getCursor() const { return m_cursor; }
+    std::string selectedText() const;
+    bool insertText(const std::string &text);
+    void erase(bool backward, bool word = false);
+    void undo(bool redo = false);
     void selectAll();
+    void selectWord(TextPosition position);
     void setCursor(int row, int col, bool extend = false);
-    void moveRows(int delta, bool extend = false);
-    void backspace(bool word = false);
-    void deleteChar();
-    void enter();
-    void clear();
-
     void moveLeft(bool extend = false, bool word = false);
     void moveRight(bool extend = false, bool word = false);
-    void moveUp(bool extend = false);
-    void moveDown(bool extend = false);
-    void moveHome(bool extend = false, bool document = false);
-    void moveEnd(bool extend = false, bool document = false);
 };

@@ -1,16 +1,141 @@
-# Language NUME_LIMBA
-# Urmata de cuvintele corespunzatoare butoanelor
-
-# 1. Butoane din meniul principal
-
+# UTF-8 Fiecare eticheta pe un singur rand, in ordinea din enum-ul Label din LanguageManager.h
 Language Română
-Fișier Editare Afișare
-
+Fișier
+Editare
+Afișare
+Nou
+Încarcă
+Salvează
+Ieșire
+Anulează
+Refă
+Decupează
+Copiază
+Lipește
+Șterge
+Caută
+Caută următorul
+Caută precedentul
+Înlocuiește
+Salt la
+Selectează tot
+Ora și data
+Limbă
+Zoom
+Mărește
+Micșorează
+Zoom inițial
+Bară de stare
+Încadrare automată
+Mod de Crăciun
+Temă
+Rând
+Coloană
+Caractere
+Textul depășește limita documentului.
+Font
 Language English
-File Edit View
-
-Language Français 
-Fichier Édition Affichage
-
+File
+Edit
+View
+New
+Load
+Save
+Exit
+Undo
+Redo
+Cut
+Copy
+Paste
+Delete
+Find
+Find next
+Find previous
+Replace
+Go to
+Select all
+Time and date
+Language
+Zoom
+Zoom in
+Zoom out
+Reset zoom
+Status bar
+Word wrap
+Christmas mode
+Theme
+Line
+Column
+Characters
+Text exceeds the document size limit.
+Font
+Language Français
+Fichier
+Édition
+Affichage
+Nouveau
+Charger
+Enregistrer
+Quitter
+Annuler
+Rétablir
+Couper
+Copier
+Coller
+Supprimer
+Rechercher
+Rechercher le suivant
+Rechercher le précédent
+Remplacer
+Atteindre
+Tout sélectionner
+Heure et date
+Langue
+Zoom
+Zoom avant
+Zoom arrière
+Zoom initial
+Barre d’état
+Retour automatique à la ligne
+Mode Noël
+Thème
+Ligne
+Colonne
+Caractères
+Le texte dépasse la taille maximale du document.
+Police
 Language Deutsch
-Datei Bearbeiten Ansicht
+Datei
+Bearbeiten
+Ansicht
+Neu
+Laden
+Speichern
+Beenden
+Rückgängig
+Wiederholen
+Ausschneiden
+Kopieren
+Einfügen
+Löschen
+Suchen
+Weitersuchen
+Rückwärts suchen
+Ersetzen
+Gehe zu
+Alles auswählen
+Uhrzeit und Datum
+Sprache
+Zoom
+Vergrößern
+Verkleinern
+Zoom zurücksetzen
+Statusleiste
+Zeilenumbruch
+Weihnachtsmodus
+Design
+Zeile
+Spalte
+Zeichen
+Der Text überschreitet die maximale Dokumentgröße.
+Schriftart

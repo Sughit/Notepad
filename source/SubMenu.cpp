@@ -1,77 +1,46 @@
-#include "SubMenu.h"
-#include "AppStyle.h"
-#include "TextRenderer.h"
-#include <algorithm>
 #include <utility>
-
-void SubMenu::setItems(std::vector<std::string> items)
+#include "SubMenu.h"
+#include "TextRenderer.h"
+#include "AppStyle.h"
+#include <algorithm>
+using namespace AppStyle;
+void SubMenu::add(std::string name, MenuAction action, const std::string &shortcut, bool checked,
+                  bool enabled)
 {
-    m_items = std::move(items);
+    m_items.push_back({std::move(name), shortcut, action, checked, enabled});
 }
-
-void SubMenu::setSelected(int index)
+void SubMenu::place(int x, int y, int width, int height, TextRenderer &text, int parentLeft)
 {
-    m_selected = index;
+    int w = SubMenuMinWidth, h = static_cast<int>(m_items.size()) * SubMenuRowHeight;
+    for (const auto &item : m_items)
+        w = std::max(w, SubMenuCheckWidth + 3 * SubMenuPadding + text.width(item.name) +
+                            text.width(item.shortcut));
+    if (x + w > width && parentLeft >= 0) x = parentLeft - w;
+    m_bounds = {std::max(0, std::min(x, width - w)), std::max(MenuHeight, std::min(y, height - h)), w, h};
 }
-
-void SubMenu::open(int x, int y, TextRenderer& text)
+int SubMenu::itemAt(Point p) const
 {
-    int width = AppStyle::SubMenuMinWidth;
-    for (const auto& item : m_items)
+    return m_bounds.contains(p) ? (p.y - m_bounds.y) / SubMenuRowHeight : -1;
+}
+MenuAction SubMenu::action(int index) const
+{
+    const auto &item = m_items.at(index);
+    return item.enabled ? item.action : MenuAction{};
+}
+void SubMenu::draw(TextRenderer &text, const Theme &theme, int active) const
+{
+    const Rect &b = m_bounds;
+    text.fillRect(b.x, b.y, b.width, b.height, theme.popup);
+    for (int i = 0; i < static_cast<int>(m_items.size()); ++i)
     {
-        width = (std::max)(width, text.width(item) + 2 * AppStyle::SubMenuPadding + AppStyle::SubMenuCheckWidth);
+        const auto &item = m_items[i];
+        int y = b.y + i * SubMenuRowHeight;
+        if (active == i) text.fillRect(b.x, y, b.width, SubMenuRowHeight, theme.active);
+        y += (SubMenuRowHeight - text.height()) / 2;
+        COLORREF color = item.enabled ? theme.foreground : theme.muted;
+        if (item.checked) text.drawColored(b.x + 6, y, "\xE2\x9C\x93", color);
+        text.drawColored(b.x + SubMenuCheckWidth + SubMenuPadding, y, item.name, color);
+        text.drawColored(b.x + b.width - SubMenuPadding - text.width(item.shortcut), y, item.shortcut, color);
     }
-    m_bounds = {x, y, width, static_cast<int>(m_items.size()) * AppStyle::SubMenuRowHeight};
-    m_open = true;
-}
-
-void SubMenu::close()
-{
-    m_open = false;
-}
-
-bool SubMenu::isOpen() const
-{
-    return m_open;
-}
-
-bool SubMenu::contains(Point point) const
-{
-    return m_open && m_bounds.contains(point);
-}
-
-int SubMenu::itemAt(Point point) const
-{
-    if (!contains(point)) { return -1; }
-    return (point.y - m_bounds.y) / AppStyle::SubMenuRowHeight;
-}
-
-void SubMenu::drawBackground(TextRenderer& text) const
-{
-    if (!m_open) { return; }
-
-    text.fillRect(m_bounds.x, m_bounds.y, m_bounds.width, m_bounds.height, AppStyle::MenuBackground);
-    if (m_selected >= 0 && m_selected < static_cast<int>(m_items.size()))
-    {
-        const int y = m_bounds.y + m_selected * AppStyle::SubMenuRowHeight;
-        text.fillRect(m_bounds.x + 1, y + 1, m_bounds.width - 2, AppStyle::SubMenuRowHeight - 2, 
-                      AppStyle::SubMenuSelectedBackground);
-    }
-    text.frameRect(m_bounds.x, m_bounds.y, m_bounds.width, m_bounds.height, AppStyle::BorderColor);
-}
-
-void SubMenu::drawText(TextRenderer& text) const
-{
-    if (!m_open) { return; }
-
-    for (int index = 0; index < static_cast<int>(m_items.size()); index++)
-    {
-        const int y = m_bounds.y + index * AppStyle::SubMenuRowHeight + (AppStyle::SubMenuRowHeight - text.height()) / 2;
-        if (index == m_selected)
-        {
-            text.draw(m_bounds.x + AppStyle::SubMenuPadding, y, "*");
-        }
-
-        text.draw(m_bounds.x + AppStyle::SubMenuPadding + AppStyle::SubMenuCheckWidth, y, m_items[index]);
-    }
+    text.frameRect(b.x, b.y, b.width, b.height, theme.border);
 }

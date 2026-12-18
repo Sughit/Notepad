@@ -1,3 +1,4 @@
+#include <utility>
 #include "TextEditor.h"
 #include "Utf8.h"
 #include <algorithm>
@@ -11,11 +12,7 @@ namespace
         if (std::isalnum(c) || c == '_' || c >= 128) return 1;
         return 2;
     }
-}
-
-const TextDocument& TextEditor::getDocument() const { return m_doc; }
-const TextCursor& TextEditor::getCursor() const { return m_cursor; }
-TextCursor& TextEditor::getCursor() { return m_cursor; }
+} // namespace
 
 void TextEditor::setCursor(int row, int col, bool extend)
 {
@@ -23,16 +20,6 @@ void TextEditor::setCursor(int row, int col, bool extend)
     const auto line = m_doc.getLine(row);
     col = Utf8::clampBoundary(line, std::max(0, std::min(col, static_cast<int>(line.size()))));
     m_cursor.setPosition(row, col, extend);
-    m_preferredCol = -1;
-}
-
-bool TextEditor::deleteSelection()
-{
-    if (!m_cursor.hasSelection()) return false;
-    const auto first = m_cursor.selectionStart();
-    m_doc.deleteRange(first, m_cursor.selectionEnd());
-    setCursor(first.row, first.col);
-    return true;
 }
 
 void TextEditor::selectAll()
@@ -41,65 +28,6 @@ void TextEditor::selectAll()
     const int row = m_doc.getLines() - 1;
     setCursor(row, m_doc.getLineLength(row), true);
 }
-
-void TextEditor::insertChar(char character)
-{
-    insertText(std::string(1, character));
-}
-
-void TextEditor::insertText(const std::string& text)
-{
-    if (text.empty()) return;
-    deleteSelection();
-    int row = m_cursor.getRow(), col = m_cursor.getCol();
-    for (char c : text)
-    {
-        if (c == '\n') { m_doc.insertLine(row, col); ++row; col = 0; }
-        else { m_doc.insertChar(row, col, c); ++col; }
-    }
-    setCursor(row, col);
-}
-
-void TextEditor::backspace(bool word)
-{
-    if (deleteSelection()) return;
-
-    if (word)
-    {
-        moveLeft(true, true);
-        deleteSelection();
-        return;
-    }
-
-    const int row = m_cursor.getRow();
-    const int col = m_cursor.getCol();
-
-    if (col > 0)
-    {
-        const int previous = Utf8::previous(m_doc.getLine(row), col);
-        m_doc.deleteRange(row, previous, col);
-        setCursor(row, previous);
-    }
-    else if (row > 0)
-    {
-        const int previousEnd = m_doc.getLineLength(row - 1);
-        m_doc.mergeLines(row);
-        setCursor(row - 1, previousEnd);
-    }
-}
-
-void TextEditor::deleteChar()
-{
-    if (deleteSelection()) return;
-    const int row = m_cursor.getRow(), col = m_cursor.getCol();
-    if (col < m_doc.getLineLength(row))
-        m_doc.deleteRange(row, col, Utf8::next(m_doc.getLine(row), col));
-    else if (row + 1 < m_doc.getLines()) m_doc.mergeLines(row + 1);
-    m_preferredCol = -1;
-}
-
-void TextEditor::enter() { insertText("\n"); }
-void TextEditor::clear() { m_doc.clear(); setCursor(0, 0); }
 
 void TextEditor::moveLeft(bool extend, bool word)
 {
@@ -110,14 +38,19 @@ void TextEditor::moveLeft(bool extend, bool word)
         return;
     }
     int row = m_cursor.getRow(), col = m_cursor.getCol();
-    if (col == 0 && row > 0) { --row; col = m_doc.getLineLength(row); }
+    if (col == 0 && row > 0)
+    {
+        --row;
+        col = m_doc.getLineLength(row);
+    }
     else if (col > 0)
     {
         const auto line = m_doc.getLine(row);
         col = Utf8::previous(line, col);
         if (word)
         {
-            while (col > 0 && characterClass(line[col]) == 0) col = Utf8::previous(line, col);
+            while (col > 0 && characterClass(line[col]) == 0)
+                col = Utf8::previous(line, col);
             const int type = characterClass(line[col]);
             while (col > 0)
             {
@@ -141,36 +74,95 @@ void TextEditor::moveRight(bool extend, bool word)
     int row = m_cursor.getRow(), col = m_cursor.getCol();
     const auto line = m_doc.getLine(row);
     const int length = static_cast<int>(line.size());
-    if (col == length && row + 1 < m_doc.getLines()) { ++row; col = 0; }
+    if (col == length && row + 1 < m_doc.getLines())
+    {
+        ++row;
+        col = 0;
+    }
     else if (col < length)
     {
-        if (!word) col = Utf8::next(line, col);
+        if (!word)
+            col = Utf8::next(line, col);
         else
         {
             const int type = characterClass(line[col]);
-            while (col < length && characterClass(line[col]) == type) col = Utf8::next(line, col);
-            while (col < length && characterClass(line[col]) == 0) col = Utf8::next(line, col);
+            while (col < length && characterClass(line[col]) == type)
+                col = Utf8::next(line, col);
+            while (col < length && characterClass(line[col]) == 0)
+                col = Utf8::next(line, col);
         }
     }
     setCursor(row, col, extend);
 }
 
-void TextEditor::moveRows(int delta, bool extend)
+std::string TextEditor::selectedText() const
 {
-    if (m_preferredCol < 0) m_preferredCol = m_cursor.getCol();
-    const int row = std::max(0, std::min(m_cursor.getRow() + delta, m_doc.getLines() - 1));
-    const auto line = m_doc.getLine(row);
-    const int col = Utf8::clampBoundary(line, std::min(m_preferredCol, static_cast<int>(line.size())));
-    m_cursor.setPosition(row, col, extend);
+    return m_doc.range(m_cursor.selectionStart(), m_cursor.selectionEnd());
 }
-void TextEditor::moveUp(bool extend) { moveRows(-1, extend); }
-void TextEditor::moveDown(bool extend) { moveRows(1, extend); }
-void TextEditor::moveHome(bool extend, bool document)
+bool TextEditor::replace(TextPosition first, TextPosition last, const std::string &text)
 {
-    setCursor(document ? 0 : m_cursor.getRow(), 0, extend);
+    if (first == last && text.empty()) return true;
+    Change edit{first, last, first, m_doc.range(first, last), text, m_cursor, {}};
+    if (!m_doc.replace(first, last, text)) return false;
+    for (char c : text)
+    {
+        if (c == '\n')
+            edit.newEnd = {edit.newEnd.row + 1, 0};
+        else
+            ++edit.newEnd.col;
+    }
+    setCursor(edit.newEnd.row, edit.newEnd.col);
+    edit.after = m_cursor;
+    m_undo.push_back(std::move(edit));
+    m_redo.clear();
+    return true;
 }
-void TextEditor::moveEnd(bool extend, bool document)
+bool TextEditor::insertText(const std::string &text)
 {
-    const int row = document ? m_doc.getLines() - 1 : m_cursor.getRow();
-    setCursor(row, m_doc.getLineLength(row), extend);
+    return replace(m_cursor.selectionStart(), m_cursor.selectionEnd(), text);
+}
+void TextEditor::erase(bool backward, bool word)
+{
+    if (m_cursor.hasSelection())
+    {
+        insertText("");
+        return;
+    }
+    const auto before = m_cursor;
+    if (backward)
+        moveLeft(true, word);
+    else
+        moveRight(true, word);
+    auto first = m_cursor.selectionStart(), last = m_cursor.selectionEnd();
+    m_cursor = before;
+    replace(first, last, "");
+}
+void TextEditor::undo(bool redo)
+{
+    auto &source = redo ? m_redo : m_undo;
+    auto &dest = redo ? m_undo : m_redo;
+    if (source.empty()) return;
+    auto &edit = source.back();
+    if (!m_doc.replace(edit.start, redo ? edit.oldEnd : edit.newEnd, redo ? edit.added : edit.removed))
+        return;
+    m_cursor = redo ? edit.after : edit.before;
+    dest.push_back(std::move(edit));
+    source.pop_back();
+}
+void TextEditor::selectWord(TextPosition p)
+{
+    setCursor(p.row, p.col);
+    const auto line = m_doc.getLine(p.row);
+    if (p.col >= static_cast<int>(line.size())) return;
+    int first = p.col, last = p.col, type = characterClass(line[p.col]);
+    while (first > 0)
+    {
+        int prev = Utf8::previous(line, first);
+        if (characterClass(line[prev]) != type) break;
+        first = prev;
+    }
+    while (last < static_cast<int>(line.size()) && characterClass(line[last]) == type)
+        last = Utf8::next(line, last);
+    setCursor(p.row, first);
+    setCursor(p.row, last, true);
 }

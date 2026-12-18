@@ -1,97 +1,60 @@
 #include "LanguageManager.h"
 #include <fstream>
-#include <sstream>
-#include <utility>
-#include <iostream>
+#include <algorithm>
 
-namespace
+LanguageManager::LanguageManager(const std::string &path)
 {
-    const std::vector<std::string> DefaultLabels = {"File", "Edit", "View"};
-}
-
-LanguageManager::LanguageManager(const std::string& configPath)
-{
-    load(configPath);
-}
-
-bool LanguageManager::load(const std::string& configPath)
-{
-    m_languages.clear();
-    std::ifstream file(configPath);
-    std::vector<Language> parsed;
+    std::ifstream file(path);
     std::string line;
-
-    if (!file)
-    {
-        std::cerr << "Eroare la incarcarea fisierului: " << configPath << "\n";
-        return false;
-    }
-
     while (std::getline(file, line))
     {
-        std::istringstream input(line);
-        std::string first;
-        if (!(input >> first) || first.front() == '#')
-            continue;
-
-        if (first == "Language")
-        {
-            std::string name;
-            std::getline(input >> std::ws, name);
-            if (!name.empty())
-                parsed.push_back({ name, {} });
-        }
-        else if (!parsed.empty())
-        {
-            parsed.back().labels.push_back(first);
-            std::string word;
-            while (input >> word)
-            {
-                parsed.back().labels.push_back(word);
-            }
-        }
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty() || line[0] == '#') continue;
+        if (line.compare(0, 9, "Language ") == 0)
+            m_languages.push_back({line.substr(9), {}});
+        else if (!m_languages.empty())
+            m_languages.back().labels.push_back(line);
     }
-
-    for (auto& language : parsed)
-    {
-        if (language.labels.size() >= DefaultLabels.size())
-        {
-            m_languages.push_back(std::move(language));
-        }
-    }
+    m_languages.erase(std::remove_if(m_languages.begin(), m_languages.end(),
+                                     [](const Language &lang) {
+                                         return lang.name.empty() ||
+                                                lang.labels.size() != static_cast<size_t>(Label::Count);
+                                     }),
+                      m_languages.end());
     if (m_languages.empty())
-    {
-        m_languages.push_back({"English", DefaultLabels});
-    }
-
-    m_activeIndex = 0;
-    return file.is_open() && !parsed.empty();
-}
-
-int LanguageManager::count() const
-{
-    return static_cast<int>(m_languages.size());
-}
-
-int LanguageManager::activeIndex() const
-{
-    return m_activeIndex;
-}
-
-bool LanguageManager::select(int index)
-{
-    if (index < 0 || index >= count()) { return false; }
-    m_activeIndex = index;
-
-    return true;
-}
-
-const std::string& LanguageManager::languageName(int index) const
-{
-    return m_languages.at(index).name;
-}
-
-const std::string& LanguageManager::label(int index) const
-{
-    return m_languages.at(m_activeIndex).labels.at(index);
+        m_languages.push_back({"English",
+                               {"File",
+                                "Edit",
+                                "View",
+                                "New",
+                                "Load",
+                                "Save",
+                                "Exit",
+                                "Undo",
+                                "Redo",
+                                "Cut",
+                                "Copy",
+                                "Paste",
+                                "Delete",
+                                "Find",
+                                "Find next",
+                                "Find previous",
+                                "Replace",
+                                "Go to",
+                                "Select all",
+                                "Time and date",
+                                "Language",
+                                "Zoom",
+                                "Zoom in",
+                                "Zoom out",
+                                "Reset zoom",
+                                "Status bar",
+                                "Word wrap",
+                                "Christmas mode",
+                                "Theme",
+                                "Line",
+                                "Column",
+                                "Characters",
+                                "Text exceeds the document size limit.",
+                                "Font"}});
 }

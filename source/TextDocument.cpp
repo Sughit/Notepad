@@ -1,7 +1,7 @@
 #include "TextDocument.h"
 #include <algorithm>
 
-void TextDocument::destroyTree(Node* node)
+void TextDocument::destroyTree(Node *node)
 {
     if (!node) return;
 
@@ -11,27 +11,7 @@ void TextDocument::destroyTree(Node* node)
     delete node;
 }
 
-void TextDocument::eraseAt(int pos, int length)
-{
-    if (length <= 0) return;
-
-    Node* left = nullptr;
-    Node* middle = nullptr;
-    Node* right = nullptr;
-
-    m_pieceTable.lastInsertNode = nullptr;
-    m_pieceTable.lastInsertPosition = -1;
-
-    m_pieceTable.split(m_pieceTable.root, pos, left, middle);
-    m_pieceTable.split(middle, length, middle, right);
-
-    destroyTree(middle);
-
-    m_pieceTable.root = m_pieceTable.merge(left, right);
-    ++m_revision;
-}
-
-void TextDocument::appendRange(const Node* node, int first, int last, std::string& result) const
+void TextDocument::appendRange(const Node *node, int first, int last, std::string &result) const
 {
     if (!node || first >= last) return;
 
@@ -50,9 +30,7 @@ void TextDocument::appendRange(const Node* node, int first, int last, std::strin
 
     if (start < end)
     {
-        const std::string& buffer = node->piece.buffer
-            ? m_pieceTable.addBuffer
-            : m_pieceTable.originBuffer;
+        const std::string &buffer = node->piece.buffer ? m_pieceTable.addBuffer : m_pieceTable.originBuffer;
 
         result.append(buffer, node->piece.start + start - leftSize, end - start);
     }
@@ -64,59 +42,63 @@ void TextDocument::appendRange(const Node* node, int first, int last, std::strin
     }
 }
 
-void TextDocument::insertChar(int row, int col, char character)
+TextDocument::~TextDocument()
 {
-    m_pieceTable.insertCharacter(character, row, col);
-    ++m_revision;
-}
-
-void TextDocument::deleteRange(int row, int first, int last)
-{
-    deleteRange({row, first}, {row, last});
-}
-
-void TextDocument::deleteRange(TextPosition first, TextPosition last)
-{
-    if (last < first) std::swap(first, last);
-    int start = m_pieceTable.findRowColPosition(m_pieceTable.root, first.row, first.col);
-    int end = m_pieceTable.findRowColPosition(m_pieceTable.root, last.row, last.col);
-
-    if (start == -1 || end == -1 || start >= end) return; 
-
-    eraseAt(start, end - start);
-}
-
-void TextDocument::insertLine(int row, int col)
-{
-    insertChar(row, col, '\n');
-}
-
-void TextDocument::mergeLines(int row)
-{
-    if (row <= 0 || row >= getLines()) return;
-
-    int pos = m_pieceTable.findRowColPosition(m_pieceTable.root, row, 0);
-
-    if (pos > 0) { eraseAt(pos - 1, 1); }
-}
-
-void TextDocument::clear()
-{
-    ++m_revision;
     destroyTree(m_pieceTable.root);
-
-    m_pieceTable.root = nullptr;
-
-    m_pieceTable.originBuffer.clear();
-    m_pieceTable.addBuffer.clear();
-
-    m_pieceTable.originBufferNewlines[0] = 0;
-    m_pieceTable.addBufferNewlines[0] = 0;
-
-    m_pieceTable.lastInsertPosition = -1;
-    m_pieceTable.lastInsertNode = nullptr;
 }
-
+int TextDocument::offset(TextPosition p) const
+{
+    return m_pieceTable.findRowColPosition(m_pieceTable.root, p.row, p.col);
+}
+std::string TextDocument::range(TextPosition first, TextPosition last) const
+{
+    std::string result;
+    appendRange(m_pieceTable.root, offset(first), offset(last), result);
+    return result;
+}
+bool TextDocument::replace(TextPosition first, TextPosition last, std::string text)
+{
+    auto &table = m_pieceTable;
+    int start = offset(first), end = offset(last);
+    if (start < 0 || end < start) return false;
+    // The prefix arrays include index zero. Check before removing a selection.
+    constexpr size_t capacity = sizeof(table.addBufferNewlines) / sizeof(int) - 1;
+    const int remaining = table.size(table.root) - (end - start);
+    if (remaining < 0 || static_cast<size_t>(remaining) > capacity || text.size() > capacity - remaining)
+        return false;
+    table.lastInsertPosition = -1;
+    table.lastInsertNode = nullptr;
+    if (start != end)
+    {
+        Node *left, *middle, *right;
+        table.split(table.root, start, left, middle);
+        table.split(middle, end - start, middle, right);
+        destroyTree(middle);
+        table.root = table.merge(left, right);
+    }
+    // Reclaim bytes from earlier deletions using the existing PieceTable API.
+    if (table.addBuffer.size() + text.size() > capacity)
+    {
+        std::string compact;
+        appendRange(table.root, 0, remaining, compact);
+        compact.insert(start, text);
+        destroyTree(table.root);
+        table.root = nullptr;
+        table.addBuffer.clear();
+        text.swap(compact);
+        start = 0;
+    }
+    if (!text.empty())
+    {
+        int base = static_cast<int>(table.addBuffer.size());
+        table.insertAddBuffer(text);
+        Piece piece(1, base, static_cast<int>(text.size()),
+                    static_cast<int>(std::count(text.begin(), text.end(), '\n')));
+        table.insertPiece(piece, start);
+    }
+    ++m_revision;
+    return true;
+}
 std::string TextDocument::getLine(int row) const
 {
     if (row < 0 || row >= getLines()) return "";
